@@ -1,0 +1,7 @@
+services:
+  db:
+    ports:
+      - "55432:5432"
+  temporal:
+    ports:
+      - "17233:7233"

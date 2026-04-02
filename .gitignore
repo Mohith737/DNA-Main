@@ -1,0 +1,21 @@
+.env
+.env.*
+*.env
+!server/.env.example
+server.log
+server/server.log
+__pycache__/
+*.pyc
+client/e2e/.auth/
+
+# Dolt database files (added by bd init)
+.dolt/
+*.db
+.runtime/
+**/.env
+.env.local
+**/.env.local
+*.pem
+.beads/
+.beads
+

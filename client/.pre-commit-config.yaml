@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: frontend-gates
+        name: frontend gates (lint, build)
+        entry: bash -lc "npm run lint && npm run build"
+        language: system
+        pass_filenames: false
+        files: ^(src/|public/|index\.html|package\.json|package-lock\.json|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.js)

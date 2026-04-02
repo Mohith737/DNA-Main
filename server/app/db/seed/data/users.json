@@ -1,0 +1,9 @@
+[
+  {
+    "email": "intern@dna.example.com",
+    "full_name": "Intern User",
+    "oauth_sub": "intern@dna.example.com",
+    "auth_provider": "google",
+    "is_active": true
+  }
+]

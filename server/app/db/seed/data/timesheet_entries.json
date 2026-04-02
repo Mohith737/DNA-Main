@@ -1,0 +1,9 @@
+[
+  {
+    "user_id": 1,
+    "project_id": 1,
+    "work_date": "2026-02-02",
+    "minutes": 120,
+    "description": "Project kickoff"
+  }
+]

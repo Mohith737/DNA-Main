@@ -1,0 +1,144 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "playwright",
+#     "pyjwt[crypto]",
+# ]
+# ///
+"""
+DNA CLI Tool - Main Dispatcher
+
+Usage: ./cli/dna <command> [args...]
+
+Available commands:
+  env           Manage DNA environment configuration
+  auth          Manage DNA authentication (login/logout/status)
+  curl          Enhanced curl with DNA authentication
+
+Environment Management:
+  dna env activate local
+  dna env activate dev
+  dna env set-url dev https://your-cloud-run-url
+
+Authentication:
+  dna auth login
+  dna auth logout
+  dna auth status
+
+Examples:
+  dna env activate local
+  dna auth login
+  dna curl /api/v1/clients
+  dna curl -X POST -d '{"name": "Acme"}' /api/v1/clients
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import sys
+from pathlib import Path
+
+from dna_cli.lib.command_context import CommandContext, Settings
+from dna_cli.lib.config import get_active_env
+from dna_cli.lib.environment import Environment
+from dna_cli.lib.auth import get_credentials
+
+
+def show_help() -> None:
+    help_text = __doc__.strip() if __doc__ else "DNA CLI Tool - No documentation available."
+    try:
+        active_env = get_active_env()
+        if active_env:
+            help_text += f"\n\nCurrent active environment: {active_env}"
+        else:
+            help_text += "\n\nNo active environment set. Use 'dna env activate <name>' to set one."
+    except Exception:
+        pass
+    print(help_text)
+
+
+def load_command_class(command: str):
+    script_dir = Path(__file__).resolve().parent
+    commands_dir = script_dir / "dna_cli" / "commands"
+
+    module_path = commands_dir / f"{command}.py"
+    if not module_path.exists():
+        return None
+
+    spec = importlib.util.spec_from_file_location(f"dna_cli.commands.{command}", module_path)
+    if spec is None or spec.loader is None:
+        return None
+
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    class_name = f"{command.capitalize()}Command"
+    if hasattr(module, class_name):
+        return getattr(module, class_name)
+    return None
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        show_help()
+        sys.exit(1)
+
+    command = sys.argv[1]
+    if command in {"-h", "--help", "help"}:
+        show_help()
+        return
+
+    command_handler = load_command_class(command)
+    if not command_handler:
+        print(f"dna: '{command}' is not a valid command", file=sys.stderr)
+        print("Run 'dna --help' for usage information", file=sys.stderr)
+        commands_dir = Path(__file__).resolve().parent / "dna_cli" / "commands"
+        if commands_dir.exists():
+            available = [p.stem for p in commands_dir.glob("*.py") if p.name != "__init__.py"]
+            if available:
+                print(f"Available commands: {', '.join(sorted(available))}", file=sys.stderr)
+        sys.exit(1)
+
+    environment_required = {"curl"}
+    if command in environment_required:
+        try:
+            active_env = get_active_env()
+            if not active_env:
+                print("dna: No active environment set", file=sys.stderr)
+                print("Use 'dna env activate <name>' to set an environment first", file=sys.stderr)
+                sys.exit(1)
+        except Exception as exc:
+            print(f"dna: Environment configuration error: {exc}", file=sys.stderr)
+            sys.exit(1)
+
+    try:
+        try:
+            environment = Environment.from_active()
+        except RuntimeError:
+            environment = None
+
+        credentials = None
+        auth_required = {"curl"}
+        if command in auth_required and environment:
+            try:
+                credentials = asyncio.run(get_credentials(environment))
+            except Exception:
+                credentials = None
+
+        settings = Settings()
+        context = CommandContext(environment, credentials, settings)
+        command_instance = command_handler(context)
+        exit_code = command_instance.execute(sys.argv[2:])
+        sys.exit(exit_code)
+
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as exc:
+        print(f"dna: {command} failed: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

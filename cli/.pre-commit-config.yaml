@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: cli-gates
+        name: cli gates (ruff format/check)
+        entry: bash -lc "uv run --extra dev ruff format --check . && uv run --extra dev ruff check ."
+        language: system
+        pass_filenames: false
+        files: ^(dna_cli/|dna$|pyproject\.toml)

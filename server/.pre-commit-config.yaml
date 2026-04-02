@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: backend-gates
+        name: backend gates (ruff format/check, mypy, importlinter, pytest)
+        entry: bash -lc "uv run ruff format --check . && uv run ruff check . && uv run python -m mypy . && uv run python -m importlinter.cli && uv run python -m pytest"
+        language: system
+        pass_filenames: false
+        files: ^(app/|tests/|alembic\.ini|pyproject\.toml|uv\.lock|\.importlinter\.ini)

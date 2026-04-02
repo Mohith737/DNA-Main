@@ -1,0 +1,76 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dna
+      POSTGRES_PASSWORD: dna
+      POSTGRES_DB: dna
+    ports:
+      - "5432:5432"
+  api:
+    build: .
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      ENV: development
+      DATABASE_URL: postgresql+asyncpg://dna:dna@db:5432/dna
+      TEMPORAL_ENABLED: "true"
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: timesheets
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - temporal
+  temporal:
+    image: temporalio/auto-setup:1.27.2
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: dna
+      POSTGRES_PWD: dna
+      POSTGRES_SEEDS: db
+    ports:
+      - "7233:7233"
+    depends_on:
+      - db
+  temporal-ui:
+    image: temporalio/ui:2.31.2
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8088:8080"
+    depends_on:
+      - temporal
+  temporal-worker:
+    build: .
+    command: uv run python -m app.workers.temporal_worker
+    environment:
+      ENV: development
+      DATABASE_URL: postgresql+asyncpg://dna:dna@db:5432/dna
+      TEMPORAL_ENABLED: "true"
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: timesheets
+      TEMPORAL_SUBMISSION_REMINDER_DELAY_SECONDS: 60
+    depends_on:
+      - db
+      - temporal
+  relay:
+    build: .
+    command: uv run python -m app.workers.relay_runner
+    environment:
+      ENV: development
+      DATABASE_URL: postgresql+asyncpg://dna:dna@db:5432/dna
+      TEMPORAL_ENABLED: "true"
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: timesheets
+      TEMPORAL_RELAY_POLL_INTERVAL_SECONDS: 2
+      NOTIFICATIONS_RELAY_ENABLED: "true"
+      NOTIFICATIONS_RELAY_POLL_INTERVAL_SECONDS: 2
+      TEMPORAL_SUBMISSION_REMINDER_DELAY_SECONDS: 60
+    depends_on:
+      - db
+      - temporal

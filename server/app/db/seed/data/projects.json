@@ -1,0 +1,4 @@
+[
+  {"client_id": 1, "name": "Acme Implementation", "is_active": true},
+  {"client_id": 2, "name": "Globex Advisory", "is_active": true}
+]
